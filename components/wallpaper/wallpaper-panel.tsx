@@ -113,7 +113,7 @@ export const WallpaperPanel = () => {
         value={tab}
         onValueChange={setTab}
         tabs={[
-          { value: "background", label: t.wp_tab_background, content: <BackgroundTab /> },
+          { value: "background", label: t.wp_tab_background, content: <BackgroundTab />, scroll: "self" },
           { value: "agents", label: t.wp_tab_agents, content: <AgentsTab /> },
           { value: "sprays", label: t.wp_tab_sprays, content: <SpraysTab />, scroll: "self" },
           { value: "cards", label: t.wp_tab_cards, content: <CardsTab />, scroll: "self" },

@@ -2,6 +2,16 @@ import { useEffect, useState } from "react";
 
 const cache = new Map<string, Promise<HTMLImageElement>>();
 
+const canvasImageSource = (src: string) => {
+  // Preview <img> requests use no-cors. Keep canvas requests on a distinct,
+  // stable cache key, including when an older preview is already cached.
+  // Do not modify local uploads or URLs belonging to other providers.
+  const url = new URL(src, window.location.href);
+  if (url.origin !== "https://media.valorant-api.com") return src;
+  url.searchParams.set("valocards-canvas", "1");
+  return url.href;
+};
+
 /**
  * Görseli canvas'ta kullanılabilecek şekilde yükler. media.valorant-api.com
  * CORS'a izin verdiği için crossOrigin ile yüklenen görseller canvas'ı
@@ -19,7 +29,7 @@ export const loadImage = (src: string) => {
         cache.delete(src);
         reject(new Error(`Image failed to load: ${src}`));
       };
-      image.src = src;
+      image.src = canvasImageSource(src);
     });
     cache.set(src, promise);
   }

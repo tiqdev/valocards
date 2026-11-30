@@ -13,6 +13,7 @@ import {
 } from "react-konva";
 import { CANVAS_PRESETS } from "@/lib/wallpaper/presets";
 import { useLoadedImage } from "@/lib/wallpaper/image";
+import { snapToCanvasCenter } from "@/lib/wallpaper/snapping";
 import {
   useWallpaperStore,
   type WallpaperElement,
@@ -22,13 +23,13 @@ const MIN_ELEMENT_SIZE = 24;
 const NUDGE = 10;
 
 /** Görseli kutuyu tamamen dolduracak şekilde ortadan kırpar (CSS object-fit: cover). */
-const coverCrop = (image: HTMLImageElement, width: number, height: number) => {
-  const scale = Math.max(width / image.width, height / image.height);
+const coverCrop = (image: HTMLImageElement, width: number, height: number, x = 50, y = 50, zoom = 1) => {
+  const scale = Math.max(width / image.width, height / image.height) * zoom;
   const cropWidth = width / scale;
   const cropHeight = height / scale;
   return {
-    x: (image.width - cropWidth) / 2,
-    y: (image.height - cropHeight) / 2,
+    x: (image.width - cropWidth) * x / 100,
+    y: (image.height - cropHeight) * y / 100,
     width: cropWidth,
     height: cropHeight,
   };
@@ -38,10 +39,16 @@ const ElementNode = ({
   element,
   registerNode,
   onSelect,
+  canvas,
+  previewScale,
+  onSnap,
 }: {
   element: WallpaperElement;
   registerNode: (id: string, node: Konva.Image | null) => void;
   onSelect: (id: string) => void;
+  canvas: { width: number; height: number };
+  previewScale: number;
+  onSnap: (id: string | null, vertical: boolean, horizontal: boolean) => void;
 }) => {
   const image = useLoadedImage(element.src);
   const updateElement = useWallpaperStore((state) => state.updateElement);
@@ -64,9 +71,18 @@ const ElementNode = ({
       draggable
       onMouseDown={() => onSelect(element.id)}
       onTouchStart={() => onSelect(element.id)}
-      onDragEnd={(event) =>
-        updateElement(element.id, { x: event.target.x(), y: event.target.y() })
-      }
+      onDragMove={(event) => {
+        const node = event.target;
+        const snapped = snapToCanvasCenter(node.position(), canvas, previewScale);
+        node.position({ x: snapped.x, y: snapped.y });
+        onSnap(element.id, snapped.vertical, snapped.horizontal);
+      }}
+      onDragEnd={(event) => {
+        const snapped = snapToCanvasCenter(event.target.position(), canvas, previewScale);
+        event.target.position({ x: snapped.x, y: snapped.y });
+        onSnap(null, false, false);
+        updateElement(element.id, { x: snapped.x, y: snapped.y });
+      }}
       onTransformEnd={(event) => {
         // Transformer ölçeği değiştirir; ölçek boyuta işlenip sıfırlanır.
         const node = event.target;
@@ -96,7 +112,7 @@ const ElementNode = ({
 
 const isTypingTarget = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
-  (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+  (target.isContentEditable || target.closest('[role="slider"]') !== null || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
 /** Klavye: Sil, Esc, Ctrl+Z / Ctrl+Shift+Z (Ctrl+Y), Ctrl+D, Ctrl+[ / Ctrl+] (Shift: en arkaya / en öne), ok tuşları. */
 const useKeyboardShortcuts = () => {
@@ -163,11 +179,20 @@ export const WallpaperCanvas = ({
   const selectedId = useWallpaperStore((state) => state.selectedId);
   const select = useWallpaperStore((state) => state.select);
   const preset = CANVAS_PRESETS[presetId];
-  const mapImage = useLoadedImage(background.mapSrc);
+  const mapImage = useLoadedImage(background.customSrc ?? background.mapSrc);
 
   // Tuval, çıktı çözünürlüğünde tasarlanır ve ekrana sığacak şekilde ölçeklenir.
   const containerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState<number | null>(null);
+  const [guides, setGuides] = useState({ id: null as string | null, vertical: false, horizontal: false });
+  const onSnap = (id: string | null, vertical: boolean, horizontal: boolean) => {
+    setGuides((previous) =>
+      previous.id === id && previous.vertical === vertical && previous.horizontal === horizontal
+        ? previous
+        : { id, vertical, horizontal }
+    );
+  };
+  const showGuides = guides.id !== null && guides.id === selectedId && elements.some((element) => element.id === guides.id);
 
   useEffect(() => {
     const element = containerRef.current;
@@ -213,7 +238,7 @@ export const WallpaperCanvas = ({
     <div ref={containerRef} className="flex size-full min-h-0 items-center justify-center">
       {scale !== null && (
         <div
-          className="overflow-hidden rounded-sm shadow-[0_20px_60px_rgba(0,0,0,0.45)] ring-1 ring-border"
+          className="relative overflow-hidden rounded-sm shadow-[0_20px_60px_rgba(0,0,0,0.45)] ring-1 ring-border"
           // Sahnede sürüklerken sayfa kaydırılmasın.
           style={{ touchAction: "none" }}
         >
@@ -239,7 +264,7 @@ export const WallpaperCanvas = ({
                     image={mapImage}
                     width={preset.width}
                     height={preset.height}
-                    crop={coverCrop(mapImage, preset.width, preset.height)}
+                    crop={coverCrop(mapImage, preset.width, preset.height, background.positionX, background.positionY, background.zoom)}
                     listening={false}
                   />
                   <Rect
@@ -260,6 +285,9 @@ export const WallpaperCanvas = ({
                   element={element}
                   registerNode={registerNode}
                   onSelect={select}
+                  canvas={preset}
+                  previewScale={scale}
+                  onSnap={onSnap}
                 />
               ))}
               <Transformer
@@ -286,6 +314,13 @@ export const WallpaperCanvas = ({
               />
             </Layer>
           </Stage>
+          {/* DOM overlays stay out of the exported PNG and never intercept dragging. */}
+          {showGuides && guides.vertical && (
+            <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 border-l border-dashed border-primary" />
+          )}
+          {showGuides && guides.horizontal && (
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-primary" />
+          )}
         </div>
       )}
     </div>

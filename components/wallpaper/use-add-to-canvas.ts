@@ -28,8 +28,9 @@ export const useAddToCanvas = () => {
           : opaqueBounds(image);
       addElement(kind, src, crop);
       if (!window.matchMedia(DESKTOP_QUERY).matches) setPanelOpen(false);
-    } catch {
-      toast.error(t.fetch_error);
+    } catch (error) {
+      console.error("Failed to add wallpaper image", { kind, src, error });
+      toast.error(t.wallpaper_image_error);
     }
   };
 };

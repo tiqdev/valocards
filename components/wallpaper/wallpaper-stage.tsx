@@ -207,17 +207,17 @@ const EmptyState = () => {
   const t = useTranslations();
 
   return (
-    <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
-      <div className="flex max-w-xs flex-col items-center gap-3 rounded-md bg-black/50 p-5 text-center text-white backdrop-blur-sm">
-        <ImagePlus className="size-8 text-primary" />
-        <p className="font-display text-lg font-bold uppercase tracking-widest">
+    <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-2 sm:p-6">
+      <div className="flex w-full min-w-0 max-w-40 flex-col items-center gap-2 rounded-md bg-black/50 p-3 text-center text-white backdrop-blur-sm sm:max-w-xs sm:gap-3 sm:p-5">
+        <ImagePlus className="hidden size-8 text-primary sm:block" />
+        <p className="max-w-full break-words font-display text-xs font-bold uppercase tracking-wide sm:text-lg sm:tracking-widest">
           {t.empty_canvas_title}
         </p>
-        <p className="text-sm text-white/80">{t.empty_canvas_hint}</p>
+        <p className="hidden text-sm text-white/80 sm:block">{t.empty_canvas_hint}</p>
         <Button
           size="sm"
           onClick={() => setPanelOpen(true)}
-          className="pointer-events-auto font-display uppercase tracking-wider"
+          className="pointer-events-auto min-h-11 max-w-full font-display uppercase tracking-wider"
         >
           <ImagePlus />
           {t.wallpaper_add}
@@ -299,7 +299,7 @@ export const WallpaperStage = ({
 }) => {
   const isPanelOpen = useWallpaperStore((state) => state.isPanelOpen);
   const setPanelOpen = useWallpaperStore((state) => state.setPanelOpen);
-  const isEmpty = useWallpaperStore((state) => state.elements.length === 0);
+  const isEmpty = useWallpaperStore((state) => state.elements.length === 0 && !state.background.customSrc && !state.background.mapSrc);
   const t = useTranslations();
 
   return (
@@ -310,7 +310,7 @@ export const WallpaperStage = ({
       openPanelLabel={t.wallpaper_add}
     >
       <CanvasToolbar />
-      <div className="relative flex min-h-64 w-full flex-1 items-center justify-center lg:min-h-0">
+      <div className="relative flex min-h-32 w-full min-w-0 flex-1 items-center justify-center sm:min-h-64 lg:min-h-0">
         <WallpaperCanvas stageRef={stageRef} />
         {isEmpty && <EmptyState />}
       </div>

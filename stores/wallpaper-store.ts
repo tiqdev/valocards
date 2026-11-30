@@ -27,6 +27,10 @@ export interface WallpaperElement {
 
 export interface WallpaperBackground {
   color: string;
+  customSrc?: string | null;
+  positionX?: number;
+  positionY?: number;
+  zoom?: number;
   /** Rengin üstüne "cover" olarak yerleşen harita görseli. */
   mapId: string | null;
   mapSrc: string | null;
